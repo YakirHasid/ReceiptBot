@@ -9,11 +9,8 @@ load_dotenv()
 TOKEN = os.getenv('BOT_TOKEN')
 
 # Database Connection
-SERVER = os.getenv('DB_SERVER')
-DATABASE = os.getenv('DB_NAME')
-USERNAME = os.getenv('DB_USERNAME')
-PASSWORD = os.getenv('DB_PASSWORD')
-CONNECTION_STRING = f'DRIVER={{SQL Server}};SERVER={SERVER};DATABASE={DATABASE};UID={USERNAME};PWD={PASSWORD}'
+DATABASE_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'receipts.db')
+CONNECTION_STRING = f'file:{DATABASE_PATH}?mode=rw'
 
 # Timezone
 SERVER_TZ = pytz.timezone('Asia/Jerusalem')

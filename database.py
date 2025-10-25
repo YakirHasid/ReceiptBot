@@ -1,14 +1,23 @@
 from telegram import Update
 from telegram.ext import ContextTypes
-import pyodbc
+import sqlite3
+import os
 from datetime import datetime
-from constants import CONNECTION_STRING, SERVER_TZ, FILE_STATUS_PENDING
+from constants import CONNECTION_STRING, SERVER_TZ, FILE_STATUS_PENDING, DATABASE_PATH
 from logger import logger, save_message_to_log
 
+def init_db():
+    """Initialize the database with schema if it doesn't exist"""
+    if not os.path.exists(DATABASE_PATH):
+        conn = sqlite3.connect(DATABASE_PATH)
+        with conn:
+            with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'src', 'ReceiptBot_SQLite.sql')) as f:
+                conn.executescript(f.read())
+
 def save_receipt_to_db(file_info, text_content, update: Update, context: ContextTypes.DEFAULT_TYPE):
-    conn_str = CONNECTION_STRING
+    init_db()
     try:
-        conn = pyodbc.connect(conn_str)
+        conn = sqlite3.connect(DATABASE_PATH)
         with conn:
             cursor = conn.cursor()
             
@@ -21,7 +30,7 @@ def save_receipt_to_db(file_info, text_content, update: Update, context: Context
             }
 
             # Check if user exists
-            isUserExists = cursor.execute('SELECT userId FROM Users WHERE userId=?', user['userId']).fetchone() is not None
+            isUserExists = cursor.execute('SELECT userId FROM Users WHERE userId=?', (user['userId'],)).fetchone() is not None
 
             # Add new user if not exists
             if not isUserExists:
@@ -29,14 +38,14 @@ def save_receipt_to_db(file_info, text_content, update: Update, context: Context
                 save_message_to_log(update, context, direction='SYSTEM', message=f'New user: {user["userId"]}')
                 cursor.execute('Insert INTO Users (userId, firstName, surName, username)'
                             f'VALUES (?, ?, ?, ?)',
-                            user['userId'], user['firstName'], user['surName'], user['username'])
+                            (user['userId'], user['firstName'], user['surName'], user['username']))
 
             # Save receipt information
             cursor.execute('Insert INTO Receipts (fileId, userId, timestamp, status, content)'
                         f'VALUES (?, ?, ?, ?, ?)',
-                        file_info['file_id'], user['userId'], 
-                        datetime.now().astimezone(tz=SERVER_TZ),
-                        FILE_STATUS_PENDING, text_content)
+                        (file_info['file_id'], user['userId'], 
+                         datetime.now().astimezone(tz=SERVER_TZ).strftime('%Y-%m-%d %H:%M:%S'),
+                         FILE_STATUS_PENDING, text_content))
 
             return True
     except Exception as e:
@@ -45,9 +54,9 @@ def save_receipt_to_db(file_info, text_content, update: Update, context: Context
         return False
 
 def get_user_receipts(user_id: int):
-    conn_str = CONNECTION_STRING
+    init_db()
     try:
-        conn = pyodbc.connect(conn_str)
+        conn = sqlite3.connect(DATABASE_PATH)
         with conn:
             cursor = conn.cursor()
             receipts = cursor.execute('''
@@ -55,7 +64,7 @@ def get_user_receipts(user_id: int):
                 FROM Receipts r
                 WHERE r.userId = ?
                 ORDER BY r.timestamp DESC
-            ''', user_id).fetchall()
+            ''', (user_id,)).fetchall()
             return receipts
     except Exception as e:
         print(f'Exception with connection to Database: {e}')
