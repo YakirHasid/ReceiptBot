@@ -249,3 +249,4 @@ src/subscribers.csv
 src/subscribers_backup1.csv
 src/subscribers_backup2.csv
 src/user_content/*
+.vscode/*
