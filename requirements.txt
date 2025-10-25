@@ -1,0 +1,7 @@
+python-telegram-bot>=20.0
+pyodbc
+pytesseract
+Pillow
+aiohttp
+pytz
+python-dotenv
